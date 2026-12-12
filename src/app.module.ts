@@ -1,3 +1,5 @@
+import { ScheduleModule } from '@nestjs/schedule';
+import { CollecteurModule } from './collecteur/collecteur.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module.js';
 import { Module } from '@nestjs/common';
@@ -12,6 +14,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
+    ScheduleModule.forRoot(),
+    CollecteurModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com
     ObserveModule.forRoot({
