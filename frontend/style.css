@@ -1,0 +1,88 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #f3f5f8;
+  color: #1f2933;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: #1e3a5f;
+  color: #fff;
+}
+
+header h1 { margin: 0; font-size: 1.3rem; }
+.entete-droite { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.maj { font-size: 0.85rem; opacity: 0.8; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+section {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+h2 { margin: 0 0 12px; font-size: 1.05rem; }
+
+.barre { margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+select { padding: 4px 8px; font-size: 0.95rem; }
+
+.erreur {
+  background: #fde8e8;
+  color: #9b1c1c;
+  border: 1px solid #f5b5b5;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.carte {
+  border-left: 5px solid #2f855a;
+  background: #f7fafc;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.carte.avertissement { border-left-color: #dd6b20; background: #fffaf0; }
+.carte.critique { border-left-color: #c53030; background: #fff5f5; }
+
+.carte .libelle { font-size: 0.85rem; color: #52606d; }
+.carte .valeur { font-size: 1.6rem; font-weight: 600; margin: 4px 0; }
+.carte .unite { font-size: 0.9rem; font-weight: 400; color: #52606d; }
+.carte .seuils { font-size: 0.75rem; color: #7b8794; }
+
+.graphique svg { width: 100%; height: auto; display: block; }
+.graphique .axe { stroke: #cbd2d9; stroke-width: 1; }
+.graphique .courbe { fill: none; stroke: #2b6cb0; stroke-width: 2; }
+.graphique text { font-size: 11px; fill: #52606d; }
+
+.tableau-conteneur { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e4e7eb; }
+th { color: #52606d; font-weight: 600; }
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.badge.AVERTISSEMENT { background: #feebc8; color: #9c4221; }
+.badge.CRITIQUE { background: #fed7d7; color: #9b2c2c; }
+.vide { color: #7b8794; padding: 12px 0; }

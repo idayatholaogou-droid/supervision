@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supervision PostgreSQL</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Supervision PostgreSQL</h1>
+    <div class="entete-droite">
+      <label for="instance">Instance :</label>
+      <select id="instance"></select>
+      <span id="maj" class="maj"></span>
+    </div>
+  </header>
+
+  <main>
+    <p id="erreur" class="erreur" hidden></p>
+
+    <section>
+      <h2>Métriques actuelles</h2>
+      <div id="cartes" class="cartes"></div>
+    </section>
+
+    <section>
+      <h2>Évolution</h2>
+      <div class="barre">
+        <label for="metrique">Métrique :</label>
+        <select id="metrique"></select>
+      </div>
+      <div id="graphique" class="graphique"></div>
+    </section>
+
+    <section>
+      <h2>Alertes</h2>
+      <div class="barre">
+        <label for="statut">Statut :</label>
+        <select id="statut">
+          <option value="">Toutes</option>
+          <option value="OUVERTE" selected>Ouvertes</option>
+          <option value="RESOLUE">Résolues</option>
+        </select>
+      </div>
+      <div class="tableau-conteneur">
+        <table>
+          <thead>
+            <tr>
+              <th>Gravité</th>
+              <th>Message</th>
+              <th>Statut</th>
+              <th>Déclenchée le</th>
+              <th>Résolue le</th>
+            </tr>
+          </thead>
+          <tbody id="alertes"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
