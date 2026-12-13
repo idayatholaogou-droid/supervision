@@ -1,11 +1,28 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import pg from 'pg';
 import { POOL_SUPERVISION } from '../database/database.constants.js';
+import { ChiffrementService } from '../securite/chiffrement.service.js';
+
+export interface NouvelleInstance {
+  nom: string;
+  hote: string;
+  port: number;
+  nom_base: string;
+  utilisateur: string;
+  mot_de_passe: string;
+}
 
 @Injectable()
 export class ApiService {
   constructor(
     @Inject(POOL_SUPERVISION) private readonly supervision: pg.Pool,
+    private readonly chiffrement: ChiffrementService,
   ) {}
 
   async instances() {
@@ -58,5 +75,57 @@ export class ApiService {
       [statut ?? null, limite],
     );
     return res.rows;
+  }
+
+  async creerInstance(donnees: NouvelleInstance) {
+    const test = new pg.Client({
+      host: donnees.hote,
+      port: donnees.port,
+      database: donnees.nom_base,
+      user: donnees.utilisateur,
+      password: this.chiffrement.dechiffrer(donnees.mot_de_passe),
+      connectionTimeoutMillis: 5000,
+    });
+    try {
+      await test.connect();
+      await test.query('SELECT 1');
+      await test.end();
+    } catch (erreur) {
+      void test.end().catch(() => undefined);
+      throw new BadRequestException(
+        `Connexion impossible : ${(erreur as Error).message}`,
+      );
+    }
+
+    try {
+      const res = await this.supervision.query(
+        `INSERT INTO instance (nom, hote, port, nom_base, utilisateur, mot_de_passe_chiffre)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id, nom, hote, port, nom_base, actif`,
+        [
+          donnees.nom,
+          donnees.hote,
+          donnees.port,
+          donnees.nom_base,
+          donnees.utilisateur,
+          this.chiffrement.chiffrer(donnees.mot_de_passe),
+        ],
+      );
+      return res.rows[0];
+    } catch (erreur) {
+      if ((erreur as { code?: string }).code === '23505') {
+        throw new ConflictException('Une instance porte déjà ce nom');
+      }
+      throw erreur;
+    }
+  }
+
+  async supprimerInstance(id: number) {
+    const res = await this.supervision.query(
+      'DELETE FROM instance WHERE id = $1 RETURNING id',
+      [id],
+    );
+    if (res.rowCount === 0) throw new NotFoundException('Instance introuvable');
+    return { supprimee: id };
   }
 }

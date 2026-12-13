@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import pg from 'pg';
 import { POOL_SUPERVISION } from '../database/database.constants.js';
+import { ChiffrementService } from '../securite/chiffrement.service.js';
 import { REQUETES_METRIQUES } from './requetes-metriques.js';
 
 interface InstanceSurveillee {
@@ -19,6 +20,7 @@ interface InstanceSurveillee {
   nom_base: string;
   utilisateur: string;
   variable_mdp: string | null;
+  mot_de_passe_chiffre: string | null;
 }
 
 interface Metrique {
@@ -35,6 +37,7 @@ export class CollecteurService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(POOL_SUPERVISION) private readonly supervision: pg.Pool,
     private readonly config: ConfigService,
+    private readonly chiffrement: ChiffrementService,
   ) {}
 
   async onModuleInit() {
@@ -72,13 +75,14 @@ export class CollecteurService implements OnModuleInit, OnModuleDestroy {
   private poolPour(instance: InstanceSurveillee): pg.Pool {
     let pool = this.pools.get(instance.id);
     if (!pool) {
-      const motDePasse = instance.variable_mdp
-        ? this.config.get<string>(instance.variable_mdp)
-        : undefined;
+      let motDePasse: string | undefined;
+      if (instance.mot_de_passe_chiffre) {
+        motDePasse = this.chiffrement.dechiffrer(instance.mot_de_passe_chiffre);
+      } else if (instance.variable_mdp) {
+        motDePasse = this.config.get<string>(instance.variable_mdp);
+      }
       if (motDePasse === undefined) {
-        throw new Error(
-          `mot de passe introuvable (variable « ${instance.variable_mdp ?? 'non définie'} » absente du .env)`,
-        );
+        throw new Error('mot de passe introuvable (ni enregistré, ni dans le .env)');
       }
       pool = new pg.Pool({
         host: instance.hote,
@@ -104,11 +108,20 @@ export class CollecteurService implements OnModuleInit, OnModuleDestroy {
     try {
       const [instances, metriques] = await Promise.all([
         this.supervision.query<InstanceSurveillee>(
-          `SELECT id, nom, hote, port, nom_base, utilisateur, variable_mdp
+          `SELECT id, nom, hote, port, nom_base, utilisateur, variable_mdp, mot_de_passe_chiffre
            FROM instance WHERE actif`,
         ),
         this.supervision.query<Metrique>('SELECT id, code FROM metrique'),
       ]);
+
+      const idsActifs = new Set(instances.rows.map((i) => i.id));
+      for (const [id, pool] of this.pools) {
+        if (!idsActifs.has(id)) {
+          void pool.end().catch(() => undefined);
+          this.pools.delete(id);
+        }
+      }
+
       await Promise.allSettled(
         instances.rows.map((i) => this.collecterInstance(i, metriques.rows)),
       );
@@ -123,6 +136,7 @@ export class CollecteurService implements OnModuleInit, OnModuleDestroy {
     try {
       const pool = this.poolPour(instance);
       await pool.query('SELECT 1'); 
+
       const ids: number[] = [];
       const valeurs: number[] = [];
 
