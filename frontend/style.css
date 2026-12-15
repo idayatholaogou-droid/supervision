@@ -86,3 +86,43 @@ th { color: #52606d; font-weight: 600; }
 .badge.AVERTISSEMENT { background: #feebc8; color: #9c4221; }
 .badge.CRITIQUE { background: #fed7d7; color: #9b2c2c; }
 .vide { color: #7b8794; padding: 12px 0; }
+
+details { margin-bottom: 12px; }
+summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+.formulaire {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.formulaire label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: #52606d;
+}
+
+input {
+  padding: 6px 8px;
+  font-size: 0.95rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+}
+
+button {
+  padding: 7px 14px;
+  font-size: 0.95rem;
+  border: none;
+  border-radius: 4px;
+  background: #2b6cb0;
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: wait; }
+button.danger { background: #c53030; }
+
+.message { padding: 8px 12px; border-radius: 6px; margin: 8px 0 0; }
+.message.succes { background: #e6f4ea; color: #1e6b3a; }
+.message.erreur-message { background: #fde8e8; color: #9b1c1c; }

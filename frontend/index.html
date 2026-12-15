@@ -58,6 +58,44 @@
         </table>
       </div>
     </section>
+
+    <section>
+      <h2>Gérer les projets surveillés</h2>
+      <div class="barre">
+        <label for="jeton">Jeton administrateur :</label>
+        <input type="password" id="jeton" autocomplete="off">
+      </div>
+
+      <details>
+        <summary>Ajouter un projet</summary>
+        <form id="form-instance" class="formulaire">
+          <label>Nom du projet
+            <input name="nom" required maxlength="100">
+          </label>
+          <label>Hôte
+            <input name="hote" value="localhost" required>
+          </label>
+          <label>Port
+            <input name="port" type="number" value="5432" min="1" max="65535" required>
+          </label>
+          <label>Nom de la base
+            <input name="nom_base" required>
+          </label>
+          <label>Utilisateur
+            <input name="utilisateur" value="postgres" required>
+          </label>
+          <label>Mot de passe
+            <input name="mot_de_passe" type="password" autocomplete="new-password">
+          </label>
+          <button type="submit">Tester et enregistrer</button>
+        </form>
+      </details>
+
+      <div class="barre">
+        <button type="button" id="supprimer" class="danger">Supprimer l'instance sélectionnée</button>
+      </div>
+      <p id="message-instance" class="message" hidden></p>
+    </section>
   </main>
 
   <script src="app.js"></script>

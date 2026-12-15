@@ -1,7 +1,8 @@
-import { ApiModule } from './api/api.module.js';
-import { AlertesModule } from './alertes/alertes.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CollecteurModule } from './collecteur/collecteur.module.js';
+import { AlertesModule } from './alertes/alertes.module.js';
+import { ApiModule } from './api/api.module.js';
+import { SecuriteModule } from './securite/securite.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module.js';
 import { Module } from '@nestjs/common';
@@ -16,6 +17,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
+    SecuriteModule,
     ScheduleModule.forRoot(),
     CollecteurModule,
     AlertesModule,

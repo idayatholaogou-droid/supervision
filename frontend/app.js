@@ -102,7 +102,15 @@ async function chargerGraphique() {
       `&metrique=${encodeURIComponent(el.metrique.value)}&limite=60`,
   );
   points.reverse(); 
-  dessiner(points);
+  dessiner(garderFenetreRecente(points));
+  
+}
+function garderFenetreRecente(points, minutes = 30) {
+  if (points.length === 0) return points;
+  const fin = new Date(points[points.length - 1].releve_le).getTime();
+  return points.filter(
+    (p) => fin - new Date(p.releve_le).getTime() <= minutes * 60 * 1000,
+  );
 }
 
 function dessiner(points) {
@@ -119,7 +127,6 @@ function dessiner(points) {
   let min = Math.min(...valeurs);
   let max = Math.max(...valeurs);
   if (min === max) { min -= 1; max += 1; }
-
   const x = (t) =>
     marge.gauche + ((t - temps[0]) / (temps[temps.length - 1] - temps[0])) * (L - marge.gauche - marge.droite);
   const y = (v) =>
@@ -196,3 +203,82 @@ el.statut.addEventListener('change', () => chargerAlertes().catch(console.error)
 
 toutActualiser();
 setInterval(toutActualiser, RAFRAICHISSEMENT_MS);
+
+const formInstance = document.getElementById('form-instance');
+const champJeton = document.getElementById('jeton');
+const boutonSupprimer = document.getElementById('supprimer');
+const message = document.getElementById('message-instance');
+
+function afficherMessage(texte, estErreur) {
+  message.textContent = texte;
+  message.className = estErreur ? 'message erreur-message' : 'message succes';
+  message.hidden = false;
+}
+
+async function envoyerAdmin(methode, chemin, corps) {
+  const entetes = { 'x-admin-token': champJeton.value.trim() };
+  if (corps) entetes['Content-Type'] = 'application/json';
+
+  const reponse = await fetch(`${API}${chemin}`, {
+    method: methode,
+    headers: entetes,
+    body: corps ? JSON.stringify(corps) : undefined,
+  });
+  const donnees = await reponse.json().catch(() => ({}));
+  if (!reponse.ok) {
+    const detail = Array.isArray(donnees.message)
+      ? donnees.message.join(', ')
+      : donnees.message;
+    throw new Error(detail || `Erreur ${reponse.status}`);
+  }
+  return donnees;
+}
+
+formInstance.addEventListener('submit', async (evenement) => {
+  evenement.preventDefault();
+  if (!champJeton.value.trim()) {
+    afficherMessage('Saisissez d\u2019abord le jeton administrateur.', true);
+    return;
+  }
+
+  const bouton = formInstance.querySelector('button[type="submit"]');
+  bouton.disabled = true;
+  afficherMessage('Test de connexion en cours…', false);
+
+  try {
+    const corps = Object.fromEntries(new FormData(formInstance));
+    const instance = await envoyerAdmin('POST', '/instances', corps);
+    afficherMessage(
+      `Projet « ${instance.nom} » enregistré. Les premières mesures arrivent dans moins de 30 secondes.`,
+      false,
+    );
+    formInstance.reset();
+    await chargerInstances();
+    el.instance.value = instance.id; 
+    await toutActualiser();
+  } catch (erreur) {
+    afficherMessage(erreur.message, true);
+  } finally {
+    bouton.disabled = false;
+  }
+});
+
+boutonSupprimer.addEventListener('click', async () => {
+  const id = el.instance.value;
+  if (!id) return;
+  const nom = el.instance.selectedOptions[0].textContent;
+  if (!window.confirm(`Supprimer « ${nom} » avec tout son historique (mesures et alertes) ?`)) return;
+  if (!champJeton.value.trim()) {
+    afficherMessage('Saisissez d\u2019abord le jeton administrateur.', true);
+    return;
+  }
+
+  try {
+    await envoyerAdmin('DELETE', `/instances/${encodeURIComponent(id)}`);
+    afficherMessage('Instance supprimée.', false);
+    el.instance.value = ''; 
+    await toutActualiser();
+  } catch (erreur) {
+    afficherMessage(erreur.message, true);
+  }
+});
