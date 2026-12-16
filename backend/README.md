@@ -1,118 +1,119 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+Une base PostgreSQL tourne en arrière-plan, et personne ne la regarde. Quand elle sature ou ralentit, on s'en aperçoit trop tard, parce que les utilisateurs se plaignent que l'application est lente ou plantée.
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+PostgreSQL connaît pourtant son propre état : nombre de connexions, requêtes en cours, verrous, taille. Il le montre en instantané, sans historique et sans prévenir personne. Votre application ajoute ce qui manque, comme un moniteur cardiaque pour une base de données :
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Mesurer : toutes les 30 secondes, elle relève les indicateurs.
+Mémoriser : elle garde l'historique, donc on voit si un problème est ponctuel ou progressif.
+Alerter : elle compare chaque mesure à des seuils et crée une alerte au dépassement.
+Afficher : le tableau de bord montre l'état actuel (vert, orange ou rouge), l'évolution et les alertes.
+Ce que chaque indicateur révèle
+Indicateur	Problème qu'il révèle	Action possible
+Connexions utilisées	Le serveur approche de sa limite : de nouveaux utilisateurs seront refusés	Fermer des connexions inutiles, augmenter la limite
+Requêtes longues	Une requête mal écrite monopolise le serveur	Identifier et optimiser ou annuler la requête
+Sessions bloquées	Une transaction oubliée bloque les autres : l'application « gèle »	Trouver et fermer la session bloquante
+Taux de réussite du cache	Trop de lectures sur le disque : manque de mémoire ou d'index	Ajouter un index, revoir la configuration
+Taille de la base	La base grossit, avec un risque de disque plein	Planifier l'espace, archiver
+Lignes mortes	Des données supprimées ou modifiées ne sont pas nettoyées	Lancer un VACUUM
+Transactions annulées	Beaucoup d'erreurs dans l'application	Chercher la cause dans les journaux
+Un scénario concret
 
-## Description
+Lundi matin, tout le monde se connecte à l'application de consultations. Les connexions montent à 75 % : une alerte avertissement apparaît. À 92 %, elle devient critique. L'administrateur voit sur la courbe que la montée a commencé à 8 h, et qu'une requête longue occupait le serveur depuis 7 h 50. Il agit avant que les utilisateurs ne soient bloqués. Le tableau de bord sert à repérer, à comprendre et à anticiper.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+Vos bases de consultations et de télémédecine, déjà surveillées, en sont de bons exemples : une application réelle y génère de l'activité.
 
-## Project setup
+Le voir en action
 
-```bash
-$ npm install
-```
+Pour que l'application devienne concrète, provoquez vous-même un incident. Dans le Query Tool de pgAdmin, ouvert sur une base surveillée, lancez :
 
-## Compile and run the project
+sql
+SELECT pg_sleep(100);
 
-```bash
-# development
-$ npm run start
+Cette requête reste active 100 secondes. En une à deux minutes, la carte « Requêtes en cours depuis plus de 60 s » passe à 1 et devient orange, et une alerte d'avertissement apparaît dans le tableau. Quand la requête se termine, l'alerte passe à RESOLUE toute seule.
 
-# watch mode
-$ npm run start:dev
+Pour simuler un blocage (deux sessions pgAdmin sur une table de votre base), ouvrez deux onglets de requêtes :
 
-# production mode
-$ npm run start:prod
-```
+sql
+ Onglet 1 : ouvre une transaction et ne la termine pas
+BEGIN;
+UPDATE nom_de_table SET nom_de_colonne = nom_de_colonne WHERE id = 1;
+sql
+ Onglet 2 : attend la fin de la transaction de l'onglet 1
+UPDATE nom_de_table SET nom_de_colonne = nom_de_colonne WHERE id = 1;
 
-## Run tests
+La carte « Sessions bloquées » passe à 1. Terminez ensuite l'onglet 1 avec ROLLBACK; pour tout débloquer.
 
-```bash
-# unit tests
-$ npm run test
+Les limites actuelles
+L'application dit « quoi » et « quand », pas « pourquoi ». Elle signale qu'une requête est longue, sans la montrer.
+Les alertes ne sont visibles que si l'on regarde l'écran. Aucun e-mail ni SMS n'est envoyé. C'est la limite la plus importante pour une vraie surveillance, et un ajout très utile.
+Les seuils sont génériques. À 70 % de connexions, l'avertissement convient à un cas moyen, mais chaque base a ses propres habitudes.
+Le serveur lui-même n'est pas surveillé (processeur, mémoire, disque).
 
-# e2e tests
-$ npm run test:e2e
 
-# test coverage
-$ npm run test:cov
-```
 
-## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+# Supervision PostgreSQL
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+Application web qui surveille des bases PostgreSQL. Une base PostgreSQL tourne en arrière-plan, et personne ne la regarde. Quand elle sature ou ralentit, on s'en aperçoit trop tard, parce que les utilisateurs se plaignent que l'application est lente ou plantée.
+## Le principe
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+PostgreSQL sait très bien dire ce qu'il se passe dans une base (connexions, requêtes en cours, verrous, taille), mais seulement à l'instant T, sans historique et sans prévenir personne. Mon application comble ce manque : toutes les 30 secondes, elle relève ces indicateurs, les enregistre dans une base à part, les compare à des seuils et affiche le résultat dans un tableau de bord. Quand un seuil est dépassé, une alerte est créée ; elle se résout toute seule quand la valeur redevient normale.
 
-## Observability
+Elle peut surveiller plusieurs bases à la fois. Aujourd'hui je l'utilise sur GESTION_DE_CONSULTATIONS_ET_DE PAIEMENTS, telemedecine et supervision_pg
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+## Ce que l'on voit dans le tableau de bord
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+- l'état actuel de huit indicateurs, en vert, orange ou rouge selon les seuils ;
+- la courbe d'évolution de l'indicateur choisi ;
+- la liste des alertes ;
+- un formulaire pour ajouter ou supprimer une base à surveiller.
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+Les indicateurs : connexions utilisées, sessions actives, requêtes longues, sessions bloquées, taux de réussite du cache, taille de la base, lignes mortes, transactions annulées.
 
-This project is already instrumented. Create a free account at [observe.nestjs.com](https://observe.nestjs.com), add an application, and paste the generated app key and secret into the `ObserveModule.forRoot()` call in `src/app.module.ts`.
+Chaque carte correspond à un indicateur et affiche son nom, sa valeur actuelle et ses seuils. La barre colorée à gauche de la carte donne son état :
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+verte : la valeur est normale ;
+orange : le seuil d'avertissement est dépassé ;
+rouge : le seuil critique est dépassé.
 
-## Resources
+## Comment c'est fait
 
-Check out a few resources that may come in handy when working with NestJS:
+- **PostgreSQL** pour la base de supervision (instances, métriques, mesures, alertes).
+- **Node.js avec NestJS** Node.js est un environnement qui permet d'exécuter du JavaScript en dehors du navigateur, directement sur un serveur. Dans ce projet, il fait fonctionner tout le backend : le collecteur de métriques, l'évaluation des alertes et l'API. NestJS est un framework construit par-dessus Node.js, qui organise ce code en modules.  
+- **HTML, CSS et JavaScript** pour l'interface, sans framework. J'ai choisi de rester simple. Le graphique est dessiné en SVG à la main.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Le collecteur et l'API sont dans `backend`, l'interface dans `frontend`.
 
-## Support
+## Installation
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+1. Créer la base : `psql -U postgres -c "CREATE DATABASE supervision_pg;"` puis `psql -U postgres -d supervision_pg -f sql/schema.sql`
+2. Créer `backend/.env` avec les accès aux bases (`SUPERVISION_DB_*` pour la base de supervision, `CIBLE_DB_*` pour la base à surveiller), plus `CLE_CHIFFREMENT` (64 caractères hexadécimaux) et `ADMIN_TOKEN`. Les deux dernières valeurs se génèrent avec :
+   ```
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
+   ```
+3. Lancer le backend : `cd backend`, `npm install`, `npm run start:dev` (port 3000)
+4. Lancer l'interface depuis la racine : `npx serve frontend -l 5173`, puis ouvrir `http://localhost:5173`
 
-## Stay in touch
+Pour surveiller un autre serveur que le mien, l'utilisateur PostgreSQL doit avoir le rôle `pg_monitor`.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Ce que j'ai appris et les problèmes rencontrés
 
-## License
+1- Le nom de la base contenait un espace (le plus long à résoudre). PostgreSQL répondait « la base n'existe pas », alors qu'elle existait. Le vrai nom est GESTION_DE_CONSULTATIONS_ET_DE PAIEMENTS, avec un espace avant PAIEMENTS, et non un tiret bas comme on le supposait. Après plusieurs pistes écartées (la casse, le port, l'adresse IPv6), la solution a été de mettre le nom exact entre guillemets dans le .env.
+2- Je ne voulais pas stocker en clair les mots de passe des bases ajoutées depuis l'interface. Je les chiffre en AES-256-GCM avant de les enregistrer, la clé reste dans le `.env`.
+3- Une base injoignable ne doit pas bloquer les autres : chaque base a sa propre connexion, avec un délai maximum de 5 secondes.
+7- Des détails d'environnement.
+Les imports devaient se terminer par .js (mode ESM avec Vitest, choisi à la création du projet).
+Les 8 métriques n'avaient pas été insérées dans la table ("metriques": 0).
+L'interface affichait ERR_CONNECTION_REFUSED parce que le serveur serve n'était plus lancé.
+Le graphique était écrasé par les interruptions du collecteur, d'où la fenêtre limitée aux 30 dernières minutes.
+## Limites et suite
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- L'application surveille les bases, pas le serveur (processeur, mémoire, disque).
+- Les alertes ne s'affichent qu'à l'écran : aucun e-mail n'est envoyé.
+- Je pense ajouter : la connexion des utilisateurs, l'affichage de la base concernée dans les alertes, la purge des anciennes mesures.
+
+L'application est faite pour fonctionner en local : sur HTTP, le jeton et les mots de passe circulent en clair. Le fichier `backend/.env` ne doit jamais être publié.
+
+
+Démarrage: http://localhost:3000/
