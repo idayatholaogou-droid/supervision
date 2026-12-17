@@ -83,7 +83,7 @@ export class ApiService {
       port: donnees.port,
       database: donnees.nom_base,
       user: donnees.utilisateur,
-      password: this.chiffrement.dechiffrer(donnees.mot_de_passe),
+      password: donnees.mot_de_passe,
       connectionTimeoutMillis: 5000,
     });
     try {
